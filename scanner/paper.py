@@ -90,6 +90,21 @@ def step(st, bars, idx, d, b0050):
     pend = st["pending"]
     prev_d = st["last_date"]
     slots = st.get("slots", SLOTS)
+    for code in list(st["pos"]):   # 連續 20 個交易日沒成交（長期停牌、下市）：以最後收盤價結算 [假設]
+        p = st["pos"][code]
+        if idx.get(code, {}).get(d) is None:
+            p["miss"] = p.get("miss", 0) + 1
+            if p["miss"] >= 20:
+                last = [x for x in bars.get(code, []) if x[0] <= d]
+                px = last[-1][4] if last else p["px"]
+                st["cash"] += p["sh"] * px * (1 - SELL)
+                st["trades"].append({"code": code, "buy_date": p["date"], "buy": p["px"], "sell_date": d, "sell": px,
+                                     "ret": round((px * (1 - SELL)) / (p["px"] * (1 + BUY)) * 100 - 100, 2), "note": "停牌20日，以最後收盤結算"})
+                del st["pos"][code]
+                if code in pend["sell"]:
+                    pend["sell"].remove(code)
+        else:
+            p["miss"] = 0
     for code, p in st["pos"].items():   # 除權息／分割／減資：股數依比例調整，市值不跳
         k = idx.get(code, {}).get(d)
         if k is not None:

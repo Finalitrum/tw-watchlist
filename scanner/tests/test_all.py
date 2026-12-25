@@ -251,5 +251,35 @@ class RevenueTest(unittest.TestCase):
         self.assertIn("未提供", notify._rev(None))
         self.assertIn("11月營收年增 +12.3%", notify._rev(r["4105"]))
 
+
+class PaperEdgeTest(unittest.TestCase):
+    def test_split_does_not_create_fake_loss(self):
+        import paper
+        up = [100 + k * 0.1 for k in range(260)]
+        b = [((dt.date(2025, 1, 1) + dt.timedelta(days=k)).strftime("%Y%m%d"), c, c, c, c, 1000, 2e8, 0) for k, c in enumerate(up)]
+        d = (dt.date(2025, 1, 1) + dt.timedelta(days=260)).strftime("%Y%m%d")
+        b.append((d, up[-1] / 4, up[-1] / 4, up[-1] / 4, up[-1] / 4, 4000, 2e8, 1))   # 1 拆 4
+        self.assertAlmostEqual(paper.event_factor(b, 260), 0.25, places=3)
+        ent, ex, _ = paper._sig(b, 260)
+        self.assertFalse(ex)   # 還原後沒有跌破 50MA
+        st = paper.new_state(b[258][0], 100.0)
+        st["pos"]["1111"] = {"sh": 1000.0, "px": up[-2], "date": b[258][0]}
+        st["cash"] = 0
+        st["last_date"] = b[258][0]
+        st = paper.run(st, {"1111": b}, [x[0] for x in b], {})
+        self.assertAlmostEqual(st["pos"]["1111"]["sh"], 4000.0, places=3)
+        self.assertGreater(st["history"][-1]["equity"], 1000 * up[-2] * 0.99)
+
+    def test_long_halt_written_off(self):
+        import paper
+        dates = [(dt.date(2025, 1, 1) + dt.timedelta(days=k)).strftime("%Y%m%d") for k in range(30)]
+        b = {"1111": [(dates[0], 10, 10, 10, 10, 1000, 2e8, 0)], "2222": [(d, 5, 5, 5, 5, 1000, 2e8, 0) for d in dates]}
+        st = paper.new_state(dates[0], 1.0)
+        st["pos"]["1111"] = {"sh": 100.0, "px": 10, "date": dates[0]}
+        st["cash"] = 0
+        st = paper.run(st, b, dates, {})
+        self.assertNotIn("1111", st["pos"])
+        self.assertEqual(st["trades"][-1]["note"], "停牌20日，以最後收盤結算")
+
 if __name__ == "__main__":
     unittest.main()
