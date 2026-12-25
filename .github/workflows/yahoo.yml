@@ -1,0 +1,31 @@
+name: 快速回測（Yahoo 日線）
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: yahoo-backtest
+  cancel-in-progress: false
+
+jobs:
+  yahoo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas yfinance
+      - name: 下載 Yahoo 日線、對帳官方資料、回測
+        run: python -I research/yahoo_backtest.py --out research/results
+      - name: 存回結果
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/results/yahoo_windows.json
+          git diff --cached --quiet || git commit -m "research: Yahoo 快速回測 $(date -u +%Y-%m-%d)"
+          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done
