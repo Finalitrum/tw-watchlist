@@ -1,0 +1,349 @@
+{
+ "data_from": "20220826",
+ "data_to": "20261224",
+ "trade_from": "20230628",
+ "split": "20250331",
+ "stocks": 2035,
+ "skipped_8pct": 2369,
+ "rules": {
+  "現行(全部訊號)": {
+   "all_signals": {
+    "n": 8186,
+    "win": 23.1,
+    "avg": 1.45,
+    "median": -2.91,
+    "pf": 1.39,
+    "worst": -93.73,
+    "best": 451.07
+   },
+   "portfolio_full": {
+    "days": 851,
+    "from": "20230628",
+    "to": "20261224",
+    "total": 55.47,
+    "cagr": 13.55,
+    "mdd": -34.48,
+    "trades": 396,
+    "stats": {
+     "n": 396,
+     "win": 27.5,
+     "avg": 1.71,
+     "median": -3.28,
+     "pf": 1.42,
+     "worst": -27.79,
+     "best": 175.38
+    }
+   },
+   "portfolio_first_half": {
+    "days": 426,
+    "from": "20230628",
+    "to": "20250331",
+    "total": 1.82,
+    "cagr": 1.04,
+    "mdd": -25.75,
+    "trades": 195,
+    "stats": {
+     "n": 195,
+     "win": 27.2,
+     "avg": 0.09,
+     "median": -3.72,
+     "pf": 1.02,
+     "worst": -24.12,
+     "best": 81.75
+    }
+   },
+   "portfolio_second_half": {
+    "days": 426,
+    "from": "20250331",
+    "to": "20261224",
+    "total": 49.53,
+    "cagr": 26.04,
+    "mdd": -30.87,
+    "trades": 209,
+    "stats": {
+     "n": 209,
+     "win": 26.8,
+     "avg": 2.82,
+     "median": -3.06,
+     "pf": 1.68,
+     "worst": -27.79,
+     "best": 175.38
+    }
+   }
+  },
+  "流動性≥1億": {
+   "all_signals": {
+    "n": 3274,
+    "win": 22.8,
+    "avg": 1.48,
+    "median": -3.7,
+    "pf": 1.33,
+    "worst": -93.73,
+    "best": 451.07
+   },
+   "portfolio_full": {
+    "days": 851,
+    "from": "20230628",
+    "to": "20261224",
+    "total": -3.24,
+    "cagr": -0.94,
+    "mdd": -42.01,
+    "trades": 420,
+    "stats": {
+     "n": 420,
+     "win": 26.9,
+     "avg": 0.25,
+     "median": -3.53,
+     "pf": 1.06,
+     "worst": -53.17,
+     "best": 165.92
+    }
+   },
+   "portfolio_first_half": {
+    "days": 426,
+    "from": "20230628",
+    "to": "20250331",
+    "total": -10.83,
+    "cagr": -6.38,
+    "mdd": -34.56,
+    "trades": 219,
+    "stats": {
+     "n": 219,
+     "win": 24.2,
+     "avg": -0.67,
+     "median": -3.77,
+     "pf": 0.85,
+     "worst": -19.99,
+     "best": 81.75
+    }
+   },
+   "portfolio_second_half": {
+    "days": 426,
+    "from": "20250331",
+    "to": "20261224",
+    "total": 10.78,
+    "cagr": 6.07,
+    "mdd": -34.6,
+    "trades": 206,
+    "stats": {
+     "n": 206,
+     "win": 29.1,
+     "avg": 1.04,
+     "median": -3.16,
+     "pf": 1.22,
+     "worst": -53.17,
+     "best": 165.92
+    }
+   }
+  },
+  "流動性＋強勢排序": {
+   "all_signals": {
+    "n": 3274,
+    "win": 22.8,
+    "avg": 1.48,
+    "median": -3.7,
+    "pf": 1.33,
+    "worst": -93.73,
+    "best": 451.07
+   },
+   "portfolio_full": {
+    "days": 851,
+    "from": "20230628",
+    "to": "20261224",
+    "total": -23.73,
+    "cagr": -7.5,
+    "mdd": -48.03,
+    "trades": 449,
+    "stats": {
+     "n": 449,
+     "win": 25.2,
+     "avg": -0.04,
+     "median": -3.66,
+     "pf": 0.99,
+     "worst": -87.5,
+     "best": 165.92
+    }
+   },
+   "portfolio_first_half": {
+    "days": 426,
+    "from": "20230628",
+    "to": "20250331",
+    "total": -29.81,
+    "cagr": -18.42,
+    "mdd": -41.82,
+    "trades": 235,
+    "stats": {
+     "n": 235,
+     "win": 21.7,
+     "avg": -1.5,
+     "median": -3.94,
+     "pf": 0.69,
+     "worst": -24.28,
+     "best": 117.69
+    }
+   },
+   "portfolio_second_half": {
+    "days": 426,
+    "from": "20250331",
+    "to": "20261224",
+    "total": 11.86,
+    "cagr": 6.66,
+    "mdd": -46.39,
+    "trades": 217,
+    "stats": {
+     "n": 217,
+     "win": 28.6,
+     "avg": 1.43,
+     "median": -3.42,
+     "pf": 1.28,
+     "worst": -87.5,
+     "best": 165.92
+    }
+   }
+  },
+  "流動性＋訊號日乖離≤8%": {
+   "all_signals": {
+    "n": 3229,
+    "win": 22.7,
+    "avg": 1.41,
+    "median": -3.69,
+    "pf": 1.32,
+    "worst": -93.73,
+    "best": 451.07
+   },
+   "portfolio_full": {
+    "days": 851,
+    "from": "20230628",
+    "to": "20261224",
+    "total": -21.21,
+    "cagr": -6.63,
+    "mdd": -47.05,
+    "trades": 457,
+    "stats": {
+     "n": 457,
+     "win": 25.2,
+     "avg": 0.08,
+     "median": -3.66,
+     "pf": 1.02,
+     "worst": -87.5,
+     "best": 165.92
+    }
+   },
+   "portfolio_first_half": {
+    "days": 426,
+    "from": "20230628",
+    "to": "20250331",
+    "total": -32.43,
+    "cagr": -20.19,
+    "mdd": -41.18,
+    "trades": 241,
+    "stats": {
+     "n": 241,
+     "win": 22.0,
+     "avg": -1.66,
+     "median": -3.93,
+     "pf": 0.65,
+     "worst": -24.28,
+     "best": 117.69
+    }
+   },
+   "portfolio_second_half": {
+    "days": 426,
+    "from": "20250331",
+    "to": "20261224",
+    "total": 19.1,
+    "cagr": 10.58,
+    "mdd": -44.73,
+    "trades": 220,
+    "stats": {
+     "n": 220,
+     "win": 28.2,
+     "avg": 1.83,
+     "median": -3.4,
+     "pf": 1.37,
+     "worst": -87.5,
+     "best": 165.92
+    }
+   }
+  },
+  "流動性＋均線向上": {
+   "all_signals": {
+    "n": 1540,
+    "win": 26.0,
+    "avg": 2.57,
+    "median": -3.85,
+    "pf": 1.54,
+    "worst": -87.5,
+    "best": 451.07
+   },
+   "portfolio_full": {
+    "days": 851,
+    "from": "20230628",
+    "to": "20261224",
+    "total": -23.35,
+    "cagr": -7.37,
+    "mdd": -50.06,
+    "trades": 360,
+    "stats": {
+     "n": 360,
+     "win": 25.3,
+     "avg": 0.0,
+     "median": -4.0,
+     "pf": 1.0,
+     "worst": -87.5,
+     "best": 165.92
+    }
+   },
+   "portfolio_first_half": {
+    "days": 426,
+    "from": "20230628",
+    "to": "20250331",
+    "total": -27.35,
+    "cagr": -16.79,
+    "mdd": -44.07,
+    "trades": 198,
+    "stats": {
+     "n": 198,
+     "win": 22.7,
+     "avg": -1.72,
+     "median": -3.99,
+     "pf": 0.67,
+     "worst": -24.28,
+     "best": 110.47
+    }
+   },
+   "portfolio_second_half": {
+    "days": 426,
+    "from": "20250331",
+    "to": "20261224",
+    "total": 10.88,
+    "cagr": 6.12,
+    "mdd": -50.06,
+    "trades": 163,
+    "stats": {
+     "n": 163,
+     "win": 28.2,
+     "avg": 2.03,
+     "median": -4.15,
+     "pf": 1.31,
+     "worst": -87.5,
+     "best": 165.92
+    }
+   }
+  }
+ },
+ "taiex": {
+  "full": {
+   "total": 124.62,
+   "mdd": -28.69
+  },
+  "first_half": {
+   "total": 22.2,
+   "mdd": -18.69
+  },
+  "second_half": {
+   "total": 83.8,
+   "mdd": -27.68
+  }
+ }
+}
