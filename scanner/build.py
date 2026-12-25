@@ -167,7 +167,7 @@ def load_bars(keep=None, extra=None):
                 taiex.append((s, day["index"]["TAIEX"]))
             for code, name, o, h, lo, c, vol, val, ex in day["rows"]:
                 if extra is not None and code == "0050" and c:
-                    extra[s] = c
+                    extra[s] = (o, c, ex)   # 0050：開盤、收盤、除權息旗標（基準要還原分割與配息）
                 if not is_common(code, name):
                     continue
                 names[code] = name
@@ -307,7 +307,7 @@ def main(argv):
     revenue = fundamentals.load_revenue(now.strftime("%Y%m%d"), log, offline)
     books = {}
     for key, slots in (("paper", 10), ("paper20", 20)):   # 主帳 10 檔；對照帳 20 檔（壓力測試顯示檔數多、回撤小）
-        pst = store.load_json(f"data/{key}.json", None) or paper.new_state(data_date, b0050.get(data_date), slots)
+        pst = store.load_json(f"data/{key}.json", None) or paper.new_state(data_date, (b0050.get(data_date) or (None, None))[1], slots)
         pst = paper.run(pst, bars, [d for d in dates if d <= data_date], b0050)
         store.save_json(f"data/{key}.json", pst, compact=True)
         books[key] = paper.summary(pst, names, bars, revenue)

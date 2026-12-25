@@ -14,16 +14,22 @@ BUY, SELL = 0.001425, 0.001425 + 0.003
 SLOTS, LIQ, START_CASH = 10, 1e8, 1_000_000
 
 
-def event_factor(b, k):
-    """第 k 根是除權息／無比價時的價格調整比例，否則 1。"""
-    if k <= 0 or not b[k][7]:
-        return 1.0
-    prev = b[k - 1][4]
-    ref = b[k][1] or b[k][4]
+def _factor(prev, ref, flagged):
+    """前收盤 → 今天開盤的比例。有除權息旗標：<0.995 或 >1.1 算調整；
+    沒旗標但跳超過 ±15%（台股漲跌幅 10%，只有分割、減資、停牌後恢復才會這樣）也算。"""
     if not prev or not ref:
         return 1.0
     r = max(0.05, min(20.0, ref / prev))
-    return r if (r < 0.995 or r > 1.1) else 1.0
+    if flagged:
+        return r if (r < 0.995 or r > 1.1) else 1.0
+    return r if (r < 0.85 or r > 1.15) else 1.0
+
+
+def event_factor(b, k):
+    """第 k 根的價格調整比例（除權息、分割、減資），否則 1。"""
+    if k <= 0:
+        return 1.0
+    return _factor(b[k - 1][4], b[k][1] or b[k][4], b[k][7])
 
 
 def adj_closes(b, i, n=250):
@@ -140,7 +146,16 @@ def step(st, bars, idx, d, b0050):
             st["cash"] -= alloc
         pend = {"buy": [], "sell": keep_sell, "signal_date": None}
     eq = _equity(st, bars, idx, d)
-    st["history"].append({"date": d, "equity": round(eq), "b0050": round(START_CASH * b0050 / st["b0050_start"]) if b0050 else None})
+    bval = None
+    if b0050 and st.get("b0050_start"):
+        o5, c5, ex5 = b0050 if isinstance(b0050, (tuple, list)) else (None, b0050, 0)
+        units = st.get("b_units") or START_CASH / st["b0050_start"]
+        prev = st.get("b_prev")
+        if prev:
+            units /= _factor(prev, o5 or c5, ex5)   # 0050 分割或配息：單位數調整，等於配息再投入
+        st["b_units"], st["b_prev"] = units, c5
+        bval = round(units * c5)
+    st["history"].append({"date": d, "equity": round(eq), "b0050": bval})
     # 收盤後判斷明天的單
     sells = list(pend["sell"])
     why = {c: "停牌，延後賣出" for c in sells}

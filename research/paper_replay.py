@@ -8,7 +8,7 @@ import strategies as S  # noqa
 def main(ydata, start, out):
     b0050 = {}
     bars, names, _, _, dates = build.load_bars(keep=100000, extra=b0050)
-    st = paper.run(paper.new_state(start, b0050.get(start) or b0050[min(d for d in b0050 if d >= start)]), bars, dates, b0050)
+    st = paper.run(paper.new_state(start, b0050[min(d for d in b0050 if d >= start)][1]), bars, dates, b0050)
     sm = paper.summary(st, names, bars)
     idx = paper.index_bars(bars)
     off = set()

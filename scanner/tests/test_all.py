@@ -219,7 +219,7 @@ class PaperTest(unittest.TestCase):
         self.assertTrue(ent); self.assertFalse(ex); self.assertAlmostEqual(r60, up[299] / up[239] - 1)
         ent, _, _ = paper._sig(self._bars(up, val=5e7), 299)
         self.assertFalse(ent)   # 成交值不足
-        down = up[:290] + [up[289] * 0.8] * 10
+        down = up[:290] + [up[289] * 0.93] * 10
         ent, ex, _ = paper._sig(self._bars(down), 299)
         self.assertFalse(ent); self.assertTrue(ex)
 

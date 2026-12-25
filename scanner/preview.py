@@ -18,7 +18,7 @@ def message_for(d, all_bars, names, market_of, b0050, watch, revenue=None):
     bars = {c: b for c, b in bars.items() if b}
     stocks, _, _ = build.compute_all(bars, names, market_of, d)
     signals = build.collect_signals(stocks, watch, d)
-    st = paper.run(paper.new_state(d, b0050.get(d)), bars, [d], b0050)
+    st = paper.run(paper.new_state(d, (b0050.get(d) or (None, None))[1]), bars, [d], b0050)
     psum = paper.summary(st, names, bars, revenue)
     return signals, psum
 
