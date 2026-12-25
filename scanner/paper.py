@@ -6,33 +6,58 @@
 - 最多 10 檔，每檔用「前一日總資產 ÷ 10」的錢；隔天開盤價成交
 - 出場：收盤 < 50MA，隔天開盤賣
 - 成本：買 0.1425%，賣 0.1425%＋證交稅 0.3%
-注意：官方資料是未還原股價，除息日持股市值會掉、股息不計入，對策略偏保守。
+除權息／減資／分割：官方資料是未還原股價。當天被標成除權息或無比價（ex_flag）時，用「開盤價 ÷ 前一日收盤」估算調整比例
+（比例 < 0.995 或 > 1.1 才算；0.995－1.1 視為沒調整），指標用還原後的價格算，持股數依比例調整，等於股息再投入。
+這是估算 [假設]：開盤價含當天跳空，誤差約 1－2%。
 """
 BUY, SELL = 0.001425, 0.001425 + 0.003
 SLOTS, LIQ, START_CASH = 10, 1e8, 1_000_000
+
+
+def event_factor(b, k):
+    """第 k 根是除權息／無比價時的價格調整比例，否則 1。"""
+    if k <= 0 or not b[k][7]:
+        return 1.0
+    prev = b[k - 1][4]
+    ref = b[k][1] or b[k][4]
+    if not prev or not ref:
+        return 1.0
+    r = max(0.05, min(20.0, ref / prev))
+    return r if (r < 0.995 or r > 1.1) else 1.0
+
+
+def adj_closes(b, i, n=250):
+    """第 i 根往回 n 根的收盤，換算成第 i 天的價格基準（還原除權息、分割、減資）。"""
+    lo = max(0, i - n + 1)
+    out = [0.0] * (i - lo + 1)
+    f = 1.0
+    for k in range(i, lo - 1, -1):
+        out[k - lo] = b[k][4] * f
+        f *= event_factor(b, k)
+    return out
 
 
 def _sig(b, i):
     """b: 某檔的 K 棒 list[(date,o,h,l,c,vol,val,ex)]，i: 索引。回傳 (是否進場訊號, 是否出場, 60日漲幅)。"""
     if i < 249:
         return False, False, None
-    closes = [x[4] for x in b[i - 249:i + 1]]
+    closes = adj_closes(b, i, 250)
     c = closes[-1]
     ma50 = sum(closes[-50:]) / 50
     vals = [x[6] or 0 for x in b[i - 19:i + 1]]
     liq = sum(vals) / 20 >= LIQ
     ent = liq and c >= max(closes) and c > ma50
-    r60 = c / b[i - 60][4] - 1 if b[i - 60][4] else None
+    r60 = c / closes[-61] - 1 if closes[-61] else None
     return ent, c < ma50, r60
 
 
 def _reason(b, i, sell=False):
-    closes = [x[4] for x in b[i - 249:i + 1]]
+    closes = adj_closes(b, i, 250)
     c = closes[-1]
     ma50 = sum(closes[-50:]) / 50
     if sell:
         return {"close": c, "ma50": round(ma50, 2), "d50": round(c / ma50 * 100 - 100, 1)}
-    return {"close": c, "d50": round(c / ma50 * 100 - 100, 1), "r60": round((c / b[i - 60][4] - 1) * 100, 1),
+    return {"close": c, "d50": round(c / ma50 * 100 - 100, 1), "r60": round((c / closes[-61] - 1) * 100, 1),
             "val": round(sum((x[6] or 0) for x in b[i - 19:i + 1]) / 20 / 1e8, 1)}
 
 
@@ -65,6 +90,14 @@ def step(st, bars, idx, d, b0050):
     pend = st["pending"]
     prev_d = st["last_date"]
     slots = st.get("slots", SLOTS)
+    for code, p in st["pos"].items():   # 除權息／分割／減資：股數依比例調整，市值不跳
+        k = idx.get(code, {}).get(d)
+        if k is not None:
+            f = event_factor(bars[code], k)
+            if f != 1.0:
+                p["sh"] /= f
+                p["px"] *= f   # 成本也換算到新基準，報酬率才連續
+                p.setdefault("adj", []).append([d, round(f, 4)])
     if pend["signal_date"] and pend["signal_date"] < d:
         keep_sell = []
         for code in pend["sell"]:
@@ -112,9 +145,10 @@ def step(st, bars, idx, d, b0050):
             cands.append((r60, code))
     cands.sort()
     buys = [c for _, c in cands[:max(free, 0)]]
-    for c in buys:
+    ranked = [c for _, c in cands[:5]]   # 最推薦：照回測驗證過的排序（60日漲幅小的先）取前 5
+    for c in set(buys) | set(ranked):
         why[c] = _reason(bars[c], idx[c][d])
-    st["pending"] = {"buy": buys, "sell": sells, "signal_date": d, "all_candidates": len(cands), "why": why}
+    st["pending"] = {"buy": buys, "sell": sells, "signal_date": d, "all_candidates": len(cands), "why": why, "ranked": ranked}
     st["last_date"] = d
     return st
 
@@ -132,7 +166,7 @@ def run(st, bars, dates, b0050_of):
     return st
 
 
-def summary(st, names, bars):
+def summary(st, names, bars, revenue=None):
     h = st["history"]
     last = h[-1] if h else None
     pos = []
@@ -151,6 +185,9 @@ def summary(st, names, bars):
         "next_buy": [{"code": c, "name": names.get(c, ""), **pend.get("why", {}).get(c, {})} for c in pend["buy"]],
         "next_sell": [{"code": c, "name": names.get(c, ""), **(pend.get("why", {}).get(c) if isinstance(pend.get("why", {}).get(c), dict) else {"note": pend.get("why", {}).get(c, "")})} for c in pend["sell"]],
         "candidates": pend.get("all_candidates", 0),
+        "top": [{"code": c, "name": names.get(c, ""), "rank": k, "bought": c in pend["buy"],
+                 **pend.get("why", {}).get(c, {}), "rev": (revenue or {}).get(c)}
+                for k, c in enumerate(pend.get("ranked", []), 1)],
         "closed": len(tr), "win": round(sum(t["ret"] > 0 for t in tr) / len(tr) * 100, 1) if tr else None,
         "history": h[-400:], "recent_trades": tr[-30:],
     }

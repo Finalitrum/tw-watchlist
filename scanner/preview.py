@@ -8,17 +8,18 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build  # noqa: E402
 import notify  # noqa: E402
+import fundamentals  # noqa: E402
 import paper  # noqa: E402
 import store  # noqa: E402
 
 
-def message_for(d, all_bars, names, market_of, b0050, watch):
+def message_for(d, all_bars, names, market_of, b0050, watch, revenue=None):
     bars = {c: [x for x in b if x[0] <= d] for c, b in all_bars.items()}
     bars = {c: b for c, b in bars.items() if b}
     stocks, _, _ = build.compute_all(bars, names, market_of, d)
     signals = build.collect_signals(stocks, watch, d)
     st = paper.run(paper.new_state(d, b0050.get(d)), bars, [d], b0050)
-    psum = paper.summary(st, names, bars)
+    psum = paper.summary(st, names, bars, revenue)
     return signals, psum
 
 
@@ -27,6 +28,9 @@ def main(dates):
     all_bars, names, market_of, _, stored = build.load_bars(extra=b0050)
     watch = store.load_json("config/watchlist.json", {"codes": []})["codes"]
     tag = "🧪測試推播（新格式範例）"
+    log = []
+    revenue = fundamentals.load_revenue("preview", log, offline=not os.environ.get("DISCORD_WEBHOOK_URL"))
+    print("\n".join(log), "月營收筆數", len(revenue), list(revenue.items())[:2])
     for d in dates:
         md = f"{d[:4]}/{int(d[4:6])}/{int(d[6:])}"
         if d not in stored:
@@ -37,7 +41,7 @@ def main(dates):
             else:
                 print(text)
             continue
-        signals, psum = message_for(d, all_bars, names, market_of, b0050, watch)
+        signals, psum = message_for(d, all_bars, names, market_of, b0050, watch, revenue)
         if os.environ.get("DISCORD_WEBHOOK_URL", "").strip():
             print(d, notify.send(d, signals, paper=psum, prefix=tag))
         else:

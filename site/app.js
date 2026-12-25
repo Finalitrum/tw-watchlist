@@ -324,6 +324,12 @@ function renderPaper() {
     `<span>對照帳20檔 <b class="${cls(A.ret)}">${fpct(A.ret)}</b></span><span>已平倉 <b>${P.closed}</b> 筆${P.win != null ? `，勝率 <b>${P.win}%</b>` : ""}</span></div></div>`;
   html += curveSVG(P.history);
   const n1 = v => v == null ? "" : (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+  const rev = r => !r || r.yoy == null ? "月營收年增 未提供" : `${r.ym && /\d\d$/.test(r.ym) ? +r.ym.slice(-2) + "月" : ""}營收年增 ${n1(r.yoy)}`;
+  const top = P.top || [];
+  html += `<h3>最推薦${top.length ? `（${P.candidates} 檔符合，挑前 ${top.length}）` : ""}</h3>` + (top.length
+    ? `<ol class="why">${top.map(x => `<li>${name(x)} ${fmt(x.close)}｜60日${n1(x.r60)}｜${rev(x.rev)}${x.bought ? "" : "（帳上沒空位，未買）"}</li>`).join("")}</ol>` +
+      `<div class="sub">勝出原因：創一年新高、站上50MA的股票裡，60日漲幅越小排越前（回測驗證過的排序）；營收只供參考，沒進回測。</div>`
+    : `<div class="sub">今天沒有股票符合條件，不硬推。</div>`);
   const buyL = P.next_buy.map(x => `<li>買 ${name(x)} ${fmt(x.close)}｜60日${n1(x.r60)}｜距50MA${n1(x.d50)}</li>`);
   const sellL = P.next_sell.map(x => `<li>賣 ${name(x)} ${x.ma50 != null ? `${fmt(x.close)}｜跌破50MA ${fmt(x.ma50)}（${n1(x.d50)}）` : esc(x.note || "")}</li>`);
   html += `<h3>下個交易日開盤（買 ${P.next_buy.length}、賣 ${P.next_sell.length}）</h3>` +

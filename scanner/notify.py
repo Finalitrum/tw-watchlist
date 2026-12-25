@@ -20,21 +20,37 @@ def _p(x):
     return f"{x:,.2f}".rstrip("0").rstrip(".") if x is not None else "?"
 
 
+def _rev(r):
+    if not r or r.get("yoy") is None:
+        return "月營收年增 未提供"
+    ym = r.get("ym", "")
+    m = f"{int(ym[-2:])}月" if len(ym) >= 2 and ym[-2:].isdigit() else ""
+    return f"{m}營收年增 {r['yoy']:+.1f}%"
+
+
 def paper_lines(p):
-    """紙上交易：每檔一行，寫出原因。p 為 paper.summary() 的結果。"""
+    """紙上交易：最推薦前 3－5 檔（附勝出原因）＋下個交易日買賣清單。p 為 paper.summary() 的結果。"""
     if not p:
         return []
-    out = [f"📒 **紙上交易：下個交易日開盤買 {len(p['next_buy'])} 檔、賣 {len(p['next_sell'])} 檔**"]
-    for k, x in enumerate(p["next_buy"], 1):
-        out.append(f"買 {x['name']}({x['code']}) {_p(x.get('close'))}｜60日{x.get('r60', 0):+.1f}%｜距50MA{x.get('d50', 0):+.1f}%")
-    for x in p["next_sell"]:
+    out = []
+    top = p.get("top") or []
+    n = p["candidates"]
+    if not top:
+        out.append("⭐ 今天沒有股票符合條件，不硬推。")
+    else:
+        out.append(f"⭐ **最推薦**（{n} 檔符合，挑前 {len(top)}）")
+        for x in top:
+            out.append(f"{x['rank']}. {x['name']}({x['code']}) {_p(x.get('close'))}｜60日{x.get('r60', 0):+.1f}%｜{_rev(x.get('rev'))}")
+        out.append("勝出原因：創一年新高、站上50MA的股票裡，60日漲幅越小排越前（回測驗證過的排序）；營收只供參考，沒進回測。")
+    buys, sells = p["next_buy"], p["next_sell"]
+    out.append(f"📒 **紙上帳 下個交易日開盤**：買 {len(buys)}、賣 {len(sells)}")
+    if buys:
+        out.append("買：" + "、".join(f"{x['name']}({x['code']})" for x in buys))
+    for x in sells:
         if "ma50" in x:
             out.append(f"賣 {x['name']}({x['code']}) {_p(x.get('close'))}｜跌破50MA {_p(x['ma50'])}（{x['d50']:+.1f}%）")
         else:
             out.append(f"賣 {x['name']}({x['code']})｜{x.get('note', '')}")
-    if p["next_buy"]:
-        extra = p["candidates"] - len(p["next_buy"])
-        out.append(f"原因：{p['candidates']} 檔創一年新高、站上50MA、成交值夠；60日漲幅小的先買" + (f"，{extra} 檔沒空位。" if extra > 0 else "。"))
     out.append(f"帳上 {len(p['positions'])} 檔｜{_md(p['start'])}起 {p['ret']:+.1f}%" + (f"，0050 {p['ret_0050']:+.1f}%" if p.get("ret_0050") is not None else ""))
     return out
 

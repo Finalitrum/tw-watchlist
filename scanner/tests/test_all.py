@@ -236,5 +236,20 @@ class PaperTest(unittest.TestCase):
         self.assertEqual(st["pos"]["1111"]["px"], 200.0)   # 用隔天開盤價成交，不用訊號日收盤
         self.assertAlmostEqual(st["cash"], 1_000_000 * 0.9)
 
+
+class RevenueTest(unittest.TestCase):
+    def test_parse_and_missing(self):
+        import fundamentals
+        rec = [{"出表日期": "1151210", "資料年月": "11511", "公司代號": "4105", "公司名稱": "東洋",
+                "營業收入-去年同月增減(%)": "12.34", "累計營業收入-前期比較增減(%)": "-3.2"},
+               {"資料年月": "11511", "公司代號": "9999", "公司名稱": "X", "營業收入-去年同月增減(%)": "", "累計營業收入-前期比較增減(%)": "--"}]
+        r = fundamentals.parse_revenue(rec)
+        self.assertEqual(r["4105"]["yoy"], 12.3)
+        self.assertEqual(r["4105"]["cum_yoy"], -3.2)
+        self.assertIsNone(r["9999"]["yoy"])
+        self.assertEqual(fundamentals.parse_revenue([{"別的欄位": 1}]), {})
+        self.assertIn("未提供", notify._rev(None))
+        self.assertIn("11月營收年增 +12.3%", notify._rev(r["4105"]))
+
 if __name__ == "__main__":
     unittest.main()

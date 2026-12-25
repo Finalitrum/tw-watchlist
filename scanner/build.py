@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import indicators as ind  # noqa: E402
 import notify
+import fundamentals  # noqa: E402
 import paper  # noqa: E402
 import sources  # noqa: E402
 import store  # noqa: E402
@@ -303,12 +304,13 @@ def main(argv):
     stocks, rows_by_code, coverage = compute_all(bars, names, market_of, data_date)
     write_site(stocks, rows_by_code, bars, coverage, taiex_light(taiex_series), inst, tdcc, watch, data_date, now, log)
 
+    revenue = fundamentals.load_revenue(now.strftime("%Y%m%d"), log, offline)
     books = {}
     for key, slots in (("paper", 10), ("paper20", 20)):   # 主帳 10 檔；對照帳 20 檔（壓力測試顯示檔數多、回撤小）
         pst = store.load_json(f"data/{key}.json", None) or paper.new_state(data_date, b0050.get(data_date), slots)
         pst = paper.run(pst, bars, [d for d in dates if d <= data_date], b0050)
         store.save_json(f"data/{key}.json", pst, compact=True)
-        books[key] = paper.summary(pst, names, bars)
+        books[key] = paper.summary(pst, names, bars, revenue)
     psum = books["paper"]
     psum["alt20"] = {k: books["paper20"][k] for k in ("ret", "ret_0050", "start", "data_date", "closed", "win")}
     store.save_json("site/data/paper.json", {"main": psum, "alt20": books["paper20"]}, compact=True)
