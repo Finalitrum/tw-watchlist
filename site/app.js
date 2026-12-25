@@ -323,8 +323,12 @@ function renderPaper() {
     `<div class="kpis"><span>策略 <b class="${cls(P.ret)}">${fpct(P.ret)}</b></span><span>同期0050 <b class="${cls(P.ret_0050)}">${fpct(P.ret_0050)}</b></span>` +
     `<span>對照帳20檔 <b class="${cls(A.ret)}">${fpct(A.ret)}</b></span><span>已平倉 <b>${P.closed}</b> 筆${P.win != null ? `，勝率 <b>${P.win}%</b>` : ""}</span></div></div>`;
   html += curveSVG(P.history);
-  html += `<h3>下個交易日開盤</h3><div class="sub">買：${P.next_buy.map(name).join("、") || "無"}</div><div class="sub">賣：${P.next_sell.map(name).join("、") || "無"}</div>` +
-    `<div class="sub">今天符合條件 ${P.candidates} 檔；空位不夠時 60 日漲幅小的先買。</div>`;
+  const n1 = v => v == null ? "" : (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+  const buyL = P.next_buy.map(x => `<li>買 ${name(x)} ${fmt(x.close)}｜60日${n1(x.r60)}｜距50MA${n1(x.d50)}</li>`);
+  const sellL = P.next_sell.map(x => `<li>賣 ${name(x)} ${x.ma50 != null ? `${fmt(x.close)}｜跌破50MA ${fmt(x.ma50)}（${n1(x.d50)}）` : esc(x.note || "")}</li>`);
+  html += `<h3>下個交易日開盤（買 ${P.next_buy.length}、賣 ${P.next_sell.length}）</h3>` +
+    (buyL.length || sellL.length ? `<ul class="why">${buyL.join("")}${sellL.join("")}</ul>` : `<div class="sub">沒有買賣。</div>`) +
+    (P.next_buy.length ? `<div class="sub">原因：${P.candidates} 檔創一年新高、站上50MA、成交值夠；60日漲幅小的先買${P.candidates > P.next_buy.length ? `，${P.candidates - P.next_buy.length} 檔沒空位` : ""}。</div>` : "");
   html += `<h3>目前持有（${P.positions.length}／${P.slots} 檔）</h3>`;
   html += P.positions.length ? `<table class="scan"><thead><tr><th class="l">股票</th><th>買進日</th><th>買價</th><th>收盤</th><th>報酬</th></tr></thead><tbody>` +
     P.positions.map(x => `<tr><td class="l">${name(x)}</td><td>${ymd(x.buy_date)}</td><td>${fmt(x.buy)}</td><td>${fmt(x.close)}</td><td class="${cls(x.ret)}">${fpct(x.ret)}</td></tr>`).join("") + `</tbody></table>` : `<div class="empty">目前空手。</div>`;

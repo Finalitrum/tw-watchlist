@@ -26,7 +26,7 @@ def main(dates):
     b0050 = {}
     all_bars, names, market_of, _, stored = build.load_bars(extra=b0050)
     watch = store.load_json("config/watchlist.json", {"codes": []})["codes"]
-    tag = "🧪【測試推播】這是照每日格式重做的範例，不是新訊號。"
+    tag = "🧪測試推播（新格式範例）"
     for d in dates:
         md = f"{d[:4]}/{int(d[4:6])}/{int(d[6:])}"
         if d not in stored:

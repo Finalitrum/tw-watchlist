@@ -26,6 +26,16 @@ def _sig(b, i):
     return ent, c < ma50, r60
 
 
+def _reason(b, i, sell=False):
+    closes = [x[4] for x in b[i - 249:i + 1]]
+    c = closes[-1]
+    ma50 = sum(closes[-50:]) / 50
+    if sell:
+        return {"close": c, "ma50": round(ma50, 2), "d50": round(c / ma50 * 100 - 100, 1)}
+    return {"close": c, "d50": round(c / ma50 * 100 - 100, 1), "r60": round((c / b[i - 60][4] - 1) * 100, 1),
+            "val": round(sum((x[6] or 0) for x in b[i - 19:i + 1]) / 20 / 1e8, 1)}
+
+
 def index_bars(bars):
     """code -> {date: idx}"""
     return {code: {x[0]: k for k, x in enumerate(b)} for code, b in bars.items()}
@@ -85,10 +95,12 @@ def step(st, bars, idx, d, b0050):
     st["history"].append({"date": d, "equity": round(eq), "b0050": round(START_CASH * b0050 / st["b0050_start"]) if b0050 else None})
     # 收盤後判斷明天的單
     sells = list(pend["sell"])
+    why = {c: "停牌，延後賣出" for c in sells}
     for code in st["pos"]:
         k = idx.get(code, {}).get(d)
         if k is not None and code not in sells and _sig(bars[code], k)[1]:
             sells.append(code)
+            why[code] = _reason(bars[code], k, sell=True)
     free = slots - len(st["pos"]) + len(sells)
     cands = []
     for code, ix in idx.items():
@@ -99,8 +111,10 @@ def step(st, bars, idx, d, b0050):
         if ent and r60 is not None:
             cands.append((r60, code))
     cands.sort()
-    st["pending"] = {"buy": [c for _, c in cands[:max(free, 0)]], "sell": sells, "signal_date": d,
-                     "all_candidates": len(cands)}
+    buys = [c for _, c in cands[:max(free, 0)]]
+    for c in buys:
+        why[c] = _reason(bars[c], idx[c][d])
+    st["pending"] = {"buy": buys, "sell": sells, "signal_date": d, "all_candidates": len(cands), "why": why}
     st["last_date"] = d
     return st
 
@@ -134,8 +148,8 @@ def summary(st, names, bars):
         "ret": round(last["equity"] / START_CASH * 100 - 100, 2) if last else 0,
         "ret_0050": round(last["b0050"] / START_CASH * 100 - 100, 2) if last and last["b0050"] else None,
         "cash": round(st["cash"]), "positions": pos,
-        "next_buy": [{"code": c, "name": names.get(c, "")} for c in pend["buy"]],
-        "next_sell": [{"code": c, "name": names.get(c, "")} for c in pend["sell"]],
+        "next_buy": [{"code": c, "name": names.get(c, ""), **pend.get("why", {}).get(c, {})} for c in pend["buy"]],
+        "next_sell": [{"code": c, "name": names.get(c, ""), **(pend.get("why", {}).get(c) if isinstance(pend.get("why", {}).get(c), dict) else {"note": pend.get("why", {}).get(c, "")})} for c in pend["sell"]],
         "candidates": pend.get("all_candidates", 0),
         "closed": len(tr), "win": round(sum(t["ret"] > 0 for t in tr) / len(tr) * 100, 1) if tr else None,
         "history": h[-400:], "recent_trades": tr[-30:],

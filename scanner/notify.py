@@ -16,19 +16,26 @@ def _md(d):
     return f"{int(d[4:6])}/{int(d[6:])}"
 
 
+def _p(x):
+    return f"{x:,.2f}".rstrip("0").rstrip(".") if x is not None else "?"
+
+
 def paper_lines(p):
-    """紙上交易段落；p 為 paper.summary() 的結果。"""
+    """紙上交易：每檔一行，寫出原因。p 為 paper.summary() 的結果。"""
     if not p:
         return []
-    names = lambda xs: "、".join(f"{x['name']}({x['code']})" for x in xs) or "無"  # noqa: E731
-    head = f"📒 **紙上交易**（突破一年新高策略，不下單）｜{_md(p['start'])}起 {p['ret']:+.2f}%"
-    if p.get("ret_0050") is not None:
-        head += f"，同期0050 {p['ret_0050']:+.2f}%"
-    out = [head, f"下個交易日開盤買：{names(p['next_buy'])}", f"下個交易日開盤賣：{names(p['next_sell'])}",
-           f"目前持有 {len(p['positions'])} 檔；今天符合條件 {p['candidates']} 檔，空位不夠時60日漲幅小的先買。"]
-    a = p.get("alt20")
-    if a:
-        out.append(f"對照帳（同規則、20檔）：{_md(a['start'])}起 {a['ret']:+.2f}%")
+    out = [f"📒 **紙上交易：下個交易日開盤買 {len(p['next_buy'])} 檔、賣 {len(p['next_sell'])} 檔**"]
+    for k, x in enumerate(p["next_buy"], 1):
+        out.append(f"買 {x['name']}({x['code']}) {_p(x.get('close'))}｜60日{x.get('r60', 0):+.1f}%｜距50MA{x.get('d50', 0):+.1f}%")
+    for x in p["next_sell"]:
+        if "ma50" in x:
+            out.append(f"賣 {x['name']}({x['code']}) {_p(x.get('close'))}｜跌破50MA {_p(x['ma50'])}（{x['d50']:+.1f}%）")
+        else:
+            out.append(f"賣 {x['name']}({x['code']})｜{x.get('note', '')}")
+    if p["next_buy"]:
+        extra = p["candidates"] - len(p["next_buy"])
+        out.append(f"原因：{p['candidates']} 檔創一年新高、站上50MA、成交值夠；60日漲幅小的先買" + (f"，{extra} 檔沒空位。" if extra > 0 else "。"))
+    out.append(f"帳上 {len(p['positions'])} 檔｜{_md(p['start'])}起 {p['ret']:+.1f}%" + (f"，0050 {p['ret_0050']:+.1f}%" if p.get("ret_0050") is not None else ""))
     return out
 
 
@@ -37,24 +44,20 @@ def has_paper_news(p):
 
 
 def build_message(data_date, signals, paper=None, prefix=""):
-    d = f"{data_date[:4]}/{int(data_date[4:6])}/{int(data_date[6:])}"
-    head = f"**臺股觀察清單：{d} 收盤有 {len(signals)} 個新訊號**" if signals else f"**臺股觀察清單：{d} 收盤，觀察清單沒有新訊號**"
-    lines = ([prefix] if prefix else []) + [head, ""]
-    for s in signals:
-        head = f"{s['name']}({s['code']})"
-        if s["type"] == "entry":
-            lines.append(f"🔴 新進場｜{head}｜收盤 {fmt_price(s['close'])}")
-            lines.append(f"距20MA {fmt_pct(s['dev20'])}｜距50MA {fmt_pct(s['dev50'])}")
-            lines.append(f"隔天開盤執行；開盤高於最高可追價 {fmt_price(s['max_chase'])}（20MA×1.08）就跳過，等回測。")
-        else:
-            lines.append(f"🟢 新出場｜{head}｜收盤 {fmt_price(s['close'])}")
-            lines.append(f"距20MA {fmt_pct(s['dev20'])}｜距50MA {fmt_pct(s['dev50'])}")
-            lines.append("收盤跌破50MA。若有持有才執行，隔天開盤出場。")
-        lines.append("")
+    lines = ([prefix] if prefix else []) + [f"**{_md(data_date)} 收盤**"]
+    if signals:
+        for s in signals:
+            head = f"{s['name']}({s['code']}) {fmt_price(s['close'])}"
+            if s["type"] == "entry":
+                lines.append(f"🔴 觀察清單進場｜{head}｜均線正序、站上20MA；開盤超過 {fmt_price(s['max_chase'])} 就不追")
+            else:
+                lines.append(f"🟢 觀察清單出場｜{head}｜跌破50MA（距50MA {fmt_pct(s['dev50'])}）")
+    else:
+        lines.append("觀察清單：無新訊號")
     pl = paper_lines(paper)
     if pl:
-        lines += pl + [""]
-    lines.append("訊號依收盤價計算，非投資建議；工具不會下單。")
+        lines += [""] + pl
+    lines.append("非投資建議，工具不下單。")
     return "\n".join(lines).strip()
 
 

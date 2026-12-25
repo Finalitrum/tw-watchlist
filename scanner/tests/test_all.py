@@ -100,10 +100,10 @@ class TestNotify(unittest.TestCase):
 
     def test_message(self):
         m = notify.build_message("20261223", self.sig)
-        self.assertIn("2026/12/23", m)
-        self.assertIn("若有持有才執行", m)
+        self.assertIn("12/23", m)
+        self.assertIn("跌破50MA", m)
         self.assertIn("1,054.00", m)
-        self.assertIn("跳過", m)
+        self.assertIn("不追", m)
 
     def test_discord_first(self):
         calls = []
