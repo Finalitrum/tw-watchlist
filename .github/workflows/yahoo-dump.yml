@@ -9,6 +9,9 @@ on:
       end:
         description: "迄日，例 2022-01-01"
         default: ""
+      only:
+        description: "只抓這些代號(逗號分隔，空白＝全部)"
+        default: ""
       name:
         description: "檔名"
         default: "prices"
@@ -30,7 +33,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pandas yfinance
-      - run: python -I research/yahoo_dump.py --out /tmp/out.csv.gz ${{ inputs.start && format('--start {0} --end {1}', inputs.start, inputs.end) || '' }}
+      - run: python -I research/yahoo_dump.py --out /tmp/out.csv.gz ${{ inputs.start && format('--start {0} --end {1}', inputs.start, inputs.end) || '' }} ${{ inputs.only && format('--only {0}', inputs.only) || '' }}
       - name: 推到 research-data 分支（不動 main）
         run: |
           git config user.name "github-actions[bot]"
