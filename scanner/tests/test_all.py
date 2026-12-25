@@ -227,13 +227,13 @@ class PaperTest(unittest.TestCase):
         import paper
         up = [100 + k * 0.1 for k in range(302)]
         b = self._bars(up)
-        b[-1] = (b[-1][0], 200.0, 200.0, 200.0, 130.0, 1000, 2e8, 0)   # 隔天開盤 200
+        b[-1] = (b[-1][0], 132.0, 135.0, 131.0, 133.0, 1000, 2e8, 0)   # 隔天開盤 132
         bars = {"1111": b}
         dates = [x[0] for x in b]
         st = paper.new_state(dates[-2], 100.0)
         st = paper.run(st, bars, dates, {d: 100.0 for d in dates})
         self.assertIn("1111", st["pos"])
-        self.assertEqual(st["pos"]["1111"]["px"], 200.0)   # 用隔天開盤價成交，不用訊號日收盤
+        self.assertEqual(st["pos"]["1111"]["px"], 132.0)   # 用隔天開盤價成交，不用訊號日收盤
         self.assertAlmostEqual(st["cash"], 1_000_000 * 0.9)
 
 
@@ -280,6 +280,24 @@ class PaperEdgeTest(unittest.TestCase):
         st = paper.run(st, b, dates, {})
         self.assertNotIn("1111", st["pos"])
         self.assertEqual(st["trades"][-1]["note"], "停牌20日，以最後收盤結算")
+
+
+class LimitLockTest(unittest.TestCase):
+    def test_locked_limit_up_not_bought(self):
+        import paper
+        b = [("20250101", 10, 10, 10, 10, 1, 1, 0), ("20250102", 11, 11, 11, 11, 1, 1, 0)]
+        self.assertTrue(paper.locked_up(b, 1))
+        b2 = [("20250101", 10, 10, 10, 10, 1, 1, 0), ("20250102", 11, 11.0, 10.5, 10.8, 1, 1, 0)]
+        self.assertTrue(paper.locked_up(b2, 1))   # 開在漲停且開=高
+        b3 = [("20250101", 10, 10, 10, 10, 1, 1, 0), ("20250102", 10.5, 11, 10.4, 10.9, 1, 1, 0)]
+        self.assertFalse(paper.locked_up(b3, 1))
+        b4 = [("20250101", 10, 10, 10, 10, 1, 1, 0), ("20250102", 9.0, 9.2, 9.0, 9.1, 1, 1, 0)]
+        self.assertTrue(paper.locked_down(b4, 1))
+
+    def test_min_fee_and_integer_shares(self):
+        import paper
+        self.assertEqual(paper._fee(1000, 0.001425, 20), 20)
+        self.assertAlmostEqual(paper._fee(100000, 0.001425, 20), 142.5)
 
 if __name__ == "__main__":
     unittest.main()

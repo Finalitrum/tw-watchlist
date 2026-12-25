@@ -67,14 +67,33 @@ def _reason(b, i, sell=False):
             "val": round(sum((x[6] or 0) for x in b[i - 19:i + 1]) / 20 / 1e8, 1)}
 
 
+def locked_up(b, k):
+    """開盤就漲停鎖死（開＝高、比前收 ≥ +9.5%）：買不到。"""
+    if k <= 0 or not b[k][1] or not b[k - 1][4]:
+        return False
+    return b[k][1] >= b[k][2] and b[k][1] / b[k - 1][4] >= 1.095 and not b[k][7]
+
+
+def locked_down(b, k):
+    """開盤就跌停鎖死（開＝低、比前收 ≤ −9.5%）：賣不掉。"""
+    if k <= 0 or not b[k][1] or not b[k - 1][4]:
+        return False
+    return b[k][1] <= b[k][3] and b[k][1] / b[k - 1][4] <= 0.905 and not b[k][7]
+
+
+def _fee(amount, rate, min_fee):
+    return max(amount * rate, min_fee) if amount > 0 else 0.0
+
+
 def index_bars(bars):
     """code -> {date: idx}"""
     return {code: {x[0]: k for k, x in enumerate(b)} for code, b in bars.items()}
 
 
-def new_state(start_date, b0050_close, slots=SLOTS):
+def new_state(start_date, b0050_close, slots=SLOTS, cash=START_CASH, int_shares=False, min_fee=0):
+    """int_shares：只能買整數股（零股）；min_fee：每筆最低手續費（元）。"""
     return {"rule": f"突破一年新高｜跌破50MA出場｜{slots}檔｜60日漲幅小的先", "slots": slots, "start": start_date, "last_date": None,
-            "cash": START_CASH, "pos": {}, "pending": {"buy": [], "sell": [], "signal_date": None},
+            "cash": cash, "cash0": cash, "opts": {"int_shares": int_shares, "min_fee": min_fee}, "pos": {}, "pending": {"buy": [], "sell": [], "signal_date": None},
             "b0050_start": b0050_close, "history": [], "trades": []}
 
 
@@ -96,6 +115,8 @@ def step(st, bars, idx, d, b0050):
     pend = st["pending"]
     prev_d = st["last_date"]
     slots = st.get("slots", SLOTS)
+    opts = st.get("opts", {})
+    mf = opts.get("min_fee", 0)
     for code in list(st["pos"]):   # 連續 20 個交易日沒成交（長期停牌、下市）：以最後收盤價結算 [假設]
         p = st["pos"][code]
         if idx.get(code, {}).get(d) is None:
@@ -123,12 +144,13 @@ def step(st, bars, idx, d, b0050):
         keep_sell = []
         for code in pend["sell"]:
             k = idx.get(code, {}).get(d)
-            if k is None or not bars[code][k][1]:
-                keep_sell.append(code)   # 停牌：明天再賣
+            if k is None or not bars[code][k][1] or locked_down(bars[code], k):
+                keep_sell.append(code)   # 停牌或開盤跌停鎖死：下個交易日再賣
                 continue
             p = st["pos"].pop(code)
             px = bars[code][k][1]
-            st["cash"] += p["sh"] * px * (1 - SELL)
+            gross = p["sh"] * px
+            st["cash"] += gross - _fee(gross, SELL - 0.003, mf) - gross * 0.003
             st["trades"].append({"code": code, "buy_date": p["date"], "buy": p["px"], "sell_date": d, "sell": px,
                                  "ret": round((px * (1 - SELL)) / (p["px"] * (1 + BUY)) * 100 - 100, 2)})
         eq_prev = _equity(st, bars, idx, prev_d) if prev_d else st["cash"]
@@ -136,20 +158,28 @@ def step(st, bars, idx, d, b0050):
             if len(st["pos"]) >= slots:
                 break
             k = idx.get(code, {}).get(d)
-            if k is None or not bars[code][k][1]:
-                continue
+            if k is None or not bars[code][k][1] or locked_up(bars[code], k):
+                continue   # 停牌或開盤漲停鎖死：買不到，放棄
             px = bars[code][k][1]
             alloc = min(st["cash"], eq_prev / slots)
             if alloc < 1:
                 break
-            st["pos"][code] = {"sh": alloc / (px * (1 + BUY)), "px": px, "date": d}
-            st["cash"] -= alloc
+            sh = alloc / (px * (1 + BUY))
+            if opts.get("int_shares"):
+                sh = float(int(sh))
+                while sh > 0 and sh * px + _fee(sh * px, BUY, mf) > alloc:
+                    sh -= 1
+                if sh <= 0:
+                    continue   # 錢不夠買 1 股
+            cost = sh * px + _fee(sh * px, BUY, mf)
+            st["pos"][code] = {"sh": sh, "px": px, "date": d}
+            st["cash"] -= cost
         pend = {"buy": [], "sell": keep_sell, "signal_date": None}
     eq = _equity(st, bars, idx, d)
     bval = None
     if b0050 and st.get("b0050_start"):
         o5, c5, ex5 = b0050 if isinstance(b0050, (tuple, list)) else (None, b0050, 0)
-        units = st.get("b_units") or START_CASH / st["b0050_start"]
+        units = st.get("b_units") or st.get("cash0", START_CASH) / st["b0050_start"]
         prev = st.get("b_prev")
         if prev:
             units /= _factor(prev, o5 or c5, ex5)   # 0050 分割或配息：單位數調整，等於配息再投入
@@ -208,9 +238,9 @@ def summary(st, names, bars, revenue=None):
     tr = st["trades"]
     return {
         "rule": st["rule"], "slots": st.get("slots", SLOTS), "start": st["start"], "data_date": st["last_date"],
-        "equity": last["equity"] if last else START_CASH,
-        "ret": round(last["equity"] / START_CASH * 100 - 100, 2) if last else 0,
-        "ret_0050": round(last["b0050"] / START_CASH * 100 - 100, 2) if last and last["b0050"] else None,
+        "equity": last["equity"] if last else st.get("cash0", START_CASH),
+        "ret": round(last["equity"] / st.get("cash0", START_CASH) * 100 - 100, 2) if last else 0,
+        "ret_0050": round(last["b0050"] / st.get("cash0", START_CASH) * 100 - 100, 2) if last and last["b0050"] else None,
         "cash": round(st["cash"]), "positions": pos,
         "next_buy": [{"code": c, "name": names.get(c, ""), **pend.get("why", {}).get(c, {})} for c in pend["buy"]],
         "next_sell": [{"code": c, "name": names.get(c, ""), **(pend.get("why", {}).get(c) if isinstance(pend.get("why", {}).get(c), dict) else {"note": pend.get("why", {}).get(c, "")})} for c in pend["sell"]],
