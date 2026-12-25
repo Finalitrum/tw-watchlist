@@ -312,7 +312,7 @@ def main(argv):
     psum = books["paper"]
     psum["alt20"] = {k: books["paper20"][k] for k in ("ret", "ret_0050", "start", "data_date", "closed", "win")}
     store.save_json("site/data/paper.json", {"main": psum, "alt20": books["paper20"]}, compact=True)
-    log.append(f"紙上交易：持有 {len(psum['positions'])} 檔，明天買 {len(psum['next_buy'])}、賣 {len(psum['next_sell'])}")
+    log.append(f"紙上交易：持有 {len(psum['positions'])} 檔，下個交易日買 {len(psum['next_buy'])}、賣 {len(psum['next_sell'])}")
 
     state = store.load_json("data/state.json", {"last_notified_date": None, "signals": []})
     signals = collect_signals(stocks, watch, data_date)

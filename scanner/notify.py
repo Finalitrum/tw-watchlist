@@ -24,7 +24,7 @@ def paper_lines(p):
     head = f"📒 **紙上交易**（突破一年新高策略，不下單）｜{_md(p['start'])}起 {p['ret']:+.2f}%"
     if p.get("ret_0050") is not None:
         head += f"，同期0050 {p['ret_0050']:+.2f}%"
-    out = [head, f"明天開盤買：{names(p['next_buy'])}", f"明天開盤賣：{names(p['next_sell'])}",
+    out = [head, f"下個交易日開盤買：{names(p['next_buy'])}", f"下個交易日開盤賣：{names(p['next_sell'])}",
            f"目前持有 {len(p['positions'])} 檔；今天符合條件 {p['candidates']} 檔，空位不夠時60日漲幅小的先買。"]
     a = p.get("alt20")
     if a:
@@ -36,10 +36,10 @@ def has_paper_news(p):
     return bool(p and (p["next_buy"] or p["next_sell"]))
 
 
-def build_message(data_date, signals, paper=None):
+def build_message(data_date, signals, paper=None, prefix=""):
     d = f"{data_date[:4]}/{int(data_date[4:6])}/{int(data_date[6:])}"
     head = f"**臺股觀察清單：{d} 收盤有 {len(signals)} 個新訊號**" if signals else f"**臺股觀察清單：{d} 收盤，觀察清單沒有新訊號**"
-    lines = [head, ""]
+    lines = ([prefix] if prefix else []) + [head, ""]
     for s in signals:
         head = f"{s['name']}({s['code']})"
         if s["type"] == "entry":
@@ -66,12 +66,12 @@ def _post(url, payload, headers):
         return r.status
 
 
-def send(data_date, signals, env=None, poster=_post, paper=None):
+def send(data_date, signals, env=None, poster=_post, paper=None, prefix=""):
     """回傳 (管道, 是否成功)。觀察清單沒訊號、紙上交易也沒有買賣就不送。"""
     env = env if env is not None else os.environ
     if not signals and not has_paper_news(paper):
         return ("none", True)
-    text = build_message(data_date, signals, paper)
+    text = build_message(data_date, signals, paper, prefix)
     hook = env.get("DISCORD_WEBHOOK_URL", "").strip()
     if hook:
         # Discord 單則訊息上限 2000 字，超過就切段

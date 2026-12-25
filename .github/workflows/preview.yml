@@ -1,0 +1,28 @@
+name: 推播預覽（手動，送測試訊息到 Discord）
+
+on:
+  workflow_dispatch:
+    inputs:
+      dates:
+        description: "要重做的日期，空白分隔，例 20261224 20261225"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 送預覽
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DATES: ${{ inputs.dates }}
+        run: |
+          case "$DATES" in *[!0-9\ ]*) echo "日期格式不對"; exit 1;; esac
+          python -I scanner/preview.py $DATES

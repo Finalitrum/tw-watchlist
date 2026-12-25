@@ -323,7 +323,7 @@ function renderPaper() {
     `<div class="kpis"><span>策略 <b class="${cls(P.ret)}">${fpct(P.ret)}</b></span><span>同期0050 <b class="${cls(P.ret_0050)}">${fpct(P.ret_0050)}</b></span>` +
     `<span>對照帳20檔 <b class="${cls(A.ret)}">${fpct(A.ret)}</b></span><span>已平倉 <b>${P.closed}</b> 筆${P.win != null ? `，勝率 <b>${P.win}%</b>` : ""}</span></div></div>`;
   html += curveSVG(P.history);
-  html += `<h3>明天開盤</h3><div class="sub">買：${P.next_buy.map(name).join("、") || "無"}</div><div class="sub">賣：${P.next_sell.map(name).join("、") || "無"}</div>` +
+  html += `<h3>下個交易日開盤</h3><div class="sub">買：${P.next_buy.map(name).join("、") || "無"}</div><div class="sub">賣：${P.next_sell.map(name).join("、") || "無"}</div>` +
     `<div class="sub">今天符合條件 ${P.candidates} 檔；空位不夠時 60 日漲幅小的先買。</div>`;
   html += `<h3>目前持有（${P.positions.length}／${P.slots} 檔）</h3>`;
   html += P.positions.length ? `<table class="scan"><thead><tr><th class="l">股票</th><th>買進日</th><th>買價</th><th>收盤</th><th>報酬</th></tr></thead><tbody>` +
