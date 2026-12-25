@@ -1,0 +1,34 @@
+name: 研究資料（三大法人歷史補齊）
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: inst-backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 補法人歷史（分段，每段約 30 分鐘就存回）
+        env:
+          TIME_BUDGET_SEC: "1800"
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            python -I scanner/inst_backfill.py | tee /tmp/ib.log
+            git add data/inst_hist
+            git diff --cached --quiet || git commit -m "data: 法人歷史（第 $i 段）"
+            git pull --rebase origin main && git push
+            grep -q "時間用滿" /tmp/ib.log || break
+          done
