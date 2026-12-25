@@ -36,13 +36,14 @@ def universe(root):
     return bars, market
 
 
-def download(tickers, period):
+def download(tickers, period, start=None, end=None):
     frames = {}
     for i in range(0, len(tickers), 150):
         chunk = tickers[i:i + 150]
         for attempt in range(3):
             try:
-                df = yf.download(chunk, period=period, interval="1d", auto_adjust=False, group_by="ticker",
+                kw = {"start": start, "end": end} if start else {"period": period}
+                df = yf.download(chunk, **kw, interval="1d", auto_adjust=False, group_by="ticker",
                                  threads=True, progress=False)
                 break
             except Exception as e:

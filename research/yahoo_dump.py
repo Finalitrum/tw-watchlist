@@ -16,12 +16,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=os.path.join(HERE, ".."))
     ap.add_argument("--out", default="/tmp/prices.csv.gz")
+    ap.add_argument("--start", default=None, help="例 2013-06-01；給了就不用 5y")
+    ap.add_argument("--end", default=None)
     a = ap.parse_args()
     official, market = yb.universe(a.root)
     tickers = [c + s for c, s in market.items()] + ["0050.TW", "^TWII"]
-    frames = yb.download(tickers, "5y")
+    frames = yb.download(tickers, "5y", a.start, a.end)
     yahoo = {t.split(".")[0]: yb.to_bars(df) for t, df in frames.items() if t not in ("0050.TW", "^TWII")}
-    _, bad = yb.check(official, {k: v for k, v in yahoo.items() if v})
+    # 舊年份和官方資料沒有重疊，無法逐日對帳；改由研究程式的壞報價過濾處理
+    bad = set() if a.start else yb.check(official, {k: v for k, v in yahoo.items() if v})[1]
     n = 0
     with gzip.open(a.out, "wt", encoding="utf-8") as f:
         f.write("code,date,open,high,low,close,adjclose,volume,mismatch\n")
