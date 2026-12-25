@@ -203,5 +203,38 @@ class TestPipeline(unittest.TestCase):
             self.assertIn("已處理過", r2.stdout)
 
 
+
+class PaperTest(unittest.TestCase):
+    def _bars(self, closes, val=2e8):
+        out = []
+        for k, c in enumerate(closes):
+            d = (dt.date(2025, 1, 1) + dt.timedelta(days=k)).strftime("%Y%m%d")
+            out.append((d, c, c, c, c, 1000, val, 0))
+        return out
+
+    def test_signal_rules(self):
+        import paper
+        up = [100 + k * 0.1 for k in range(300)]
+        ent, ex, r60 = paper._sig(self._bars(up), 299)
+        self.assertTrue(ent); self.assertFalse(ex); self.assertAlmostEqual(r60, up[299] / up[239] - 1)
+        ent, _, _ = paper._sig(self._bars(up, val=5e7), 299)
+        self.assertFalse(ent)   # 成交值不足
+        down = up[:290] + [up[289] * 0.8] * 10
+        ent, ex, _ = paper._sig(self._bars(down), 299)
+        self.assertFalse(ent); self.assertTrue(ex)
+
+    def test_next_open_execution_and_cost(self):
+        import paper
+        up = [100 + k * 0.1 for k in range(302)]
+        b = self._bars(up)
+        b[-1] = (b[-1][0], 200.0, 200.0, 200.0, 130.0, 1000, 2e8, 0)   # 隔天開盤 200
+        bars = {"1111": b}
+        dates = [x[0] for x in b]
+        st = paper.new_state(dates[-2], 100.0)
+        st = paper.run(st, bars, dates, {d: 100.0 for d in dates})
+        self.assertIn("1111", st["pos"])
+        self.assertEqual(st["pos"]["1111"]["px"], 200.0)   # 用隔天開盤價成交，不用訊號日收盤
+        self.assertAlmostEqual(st["cash"], 1_000_000 * 0.9)
+
 if __name__ == "__main__":
     unittest.main()

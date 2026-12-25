@@ -3,7 +3,7 @@
 const LS = {list: "twwl.list", notes: "twwl.notes", marks: "twwl.marks", layout: "twwl.layout", tab: "twwl.tab"};
 const LABELS = ["進場區", "等待", "出場", "尚未正序"];
 const LABEL_CLASS = {"進場區": "entry", "等待": "wait", "出場": "exit", "尚未正序": "na"};
-const S = {market: null, signals: null, config: [], list: [], notes: {}, marks: {}, tab: "watch", filter: null,
+const S = {market: null, signals: null, paper: null, config: [], list: [], notes: {}, marks: {}, tab: "watch", filter: null,
   sort: {key: null, dir: 1}, scanSort: {key: "val", dir: -1}, scanChase: true, scanValue: false, q: "",
   open: new Set(), undo: null, layout: "auto"};
 
@@ -31,6 +31,7 @@ async function init() {
     [S.market, S.signals, S.config] = await Promise.all([
       getJSON("data/market.json"), getJSON("data/signals.json").catch(() => null),
       getJSON("data/watchlist.json").then(j => j.codes).catch(() => [])]);
+    S.paper = await getJSON("data/paper.json").catch(() => null);
   } catch (e) {
     $("#main").innerHTML = `<div class="empty">資料還沒產生或讀取失敗（${esc(e.message)}）。第一次部署後，要等排程跑完一次才有資料。</div>`;
     return;
@@ -89,7 +90,7 @@ function badge(lb) {
 function render() {
   document.querySelectorAll(".tab[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === S.tab));
   renderDatebar();
-  if (S.tab === "scan") renderScan(); else renderWatch();
+  if (S.tab === "scan") renderScan(); else if (S.tab === "paper") renderPaper(); else renderWatch();
 }
 
 // ---------- 觀察清單 ----------
@@ -301,6 +302,37 @@ function renderScan() {
     const k2 = t.dataset.ssort; S.scanSort = S.scanSort.key === k2 ? {key: k2, dir: -S.scanSort.dir} : {key: k2, dir: k2 === "code" || k2 === "n" ? 1 : -1}; render(); });
   document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => addCode(b.dataset.add, true));
   document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => addCode(b.dataset.goto, true));
+}
+
+// ---------- 紙上交易 ----------
+function curveSVG(h) {
+  if (!h || h.length < 2) return "";
+  const W = 640, H = 180, P = 8, ys = h.flatMap(x => [x.equity, x.b0050].filter(v => v != null));
+  const lo = Math.min(...ys), hi = Math.max(...ys), sx = i => P + i * (W - 2 * P) / (h.length - 1), sy = v => H - P - (v - lo) / ((hi - lo) || 1) * (H - 2 * P);
+  const line = k => h.map((x, i) => x[k] == null ? "" : `${i ? "L" : "M"}${sx(i).toFixed(1)},${sy(x[k]).toFixed(1)}`).join("");
+  return `<svg class="curve" viewBox="0 0 ${W} ${H}" role="img" aria-label="紙上交易資產曲線與0050"><path d="${line("b0050")}" class="c-bench"/><path d="${line("equity")}" class="c-main"/></svg>` +
+    `<div class="sub">實線：策略｜淡線：0050（未含息）</div>`;
+}
+
+function renderPaper() {
+  const P = S.paper && S.paper.main;
+  if (!P) { $("#main").innerHTML = `<div class="empty">紙上交易還沒有資料，等下一次收盤掃描。</div>`; return; }
+  const A = S.paper.alt20 || {};
+  const name = x => `${esc(x.name)}(${x.code})`;
+  let html = `<div class="paper-head"><div><b>策略：</b>${esc(P.rule)}｜${ymd(P.start)}起，資料到 ${ymd(P.data_date)}</div>` +
+    `<div class="kpis"><span>策略 <b class="${cls(P.ret)}">${fpct(P.ret)}</b></span><span>同期0050 <b class="${cls(P.ret_0050)}">${fpct(P.ret_0050)}</b></span>` +
+    `<span>對照帳20檔 <b class="${cls(A.ret)}">${fpct(A.ret)}</b></span><span>已平倉 <b>${P.closed}</b> 筆${P.win != null ? `，勝率 <b>${P.win}%</b>` : ""}</span></div></div>`;
+  html += curveSVG(P.history);
+  html += `<h3>明天開盤</h3><div class="sub">買：${P.next_buy.map(name).join("、") || "無"}</div><div class="sub">賣：${P.next_sell.map(name).join("、") || "無"}</div>` +
+    `<div class="sub">今天符合條件 ${P.candidates} 檔；空位不夠時 60 日漲幅小的先買。</div>`;
+  html += `<h3>目前持有（${P.positions.length}／${P.slots} 檔）</h3>`;
+  html += P.positions.length ? `<table class="scan"><thead><tr><th class="l">股票</th><th>買進日</th><th>買價</th><th>收盤</th><th>報酬</th></tr></thead><tbody>` +
+    P.positions.map(x => `<tr><td class="l">${name(x)}</td><td>${ymd(x.buy_date)}</td><td>${fmt(x.buy)}</td><td>${fmt(x.close)}</td><td class="${cls(x.ret)}">${fpct(x.ret)}</td></tr>`).join("") + `</tbody></table>` : `<div class="empty">目前空手。</div>`;
+  const T = (P.recent_trades || []).slice().reverse();
+  if (T.length) html += `<h3>最近平倉</h3><table class="scan"><thead><tr><th class="l">股票</th><th>買進</th><th>賣出</th><th>報酬(含成本)</th></tr></thead><tbody>` +
+    T.map(t => `<tr><td class="l">${t.code}</td><td>${ymd(t.buy_date)} ${fmt(t.buy)}</td><td>${ymd(t.sell_date)} ${fmt(t.sell)}</td><td class="${cls(t.ret)}">${fpct(t.ret)}</td></tr>`).join("") + `</tbody></table>`;
+  html += `<div class="sub note">紙上記帳、不下單，非投資建議。成交價用隔天開盤價，已扣手續費與證交稅；官方股價未還原，除息日會少算股息。</div>`;
+  $("#main").innerHTML = html;
 }
 
 // ---------- K 線抽屜 ----------

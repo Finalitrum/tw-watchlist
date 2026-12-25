@@ -14,7 +14,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import indicators as ind  # noqa: E402
-import notify  # noqa: E402
+import notify
+import paper  # noqa: E402
 import sources  # noqa: E402
 import store  # noqa: E402
 
@@ -150,11 +151,12 @@ def update_tdcc(now, log, offline):
 
 # ---------- 2. 計算 ----------
 
-def load_bars():
-    """回傳 (bars_by_code, names, market_of, taiex_series, all_dates)。"""
+def load_bars(keep=None, extra=None):
+    """回傳 (bars_by_code, names, market_of, taiex_series, all_dates)。
+    keep：保留最近幾個日期（預設一年多）；extra：dict，傳入時順便收 0050 收盤 {date: close}。"""
     bars, names, market_of, taiex = {}, {}, {}, []
     dates = sorted(set(store.stored_dates("twse")) | set(store.stored_dates("tpex")))
-    dates = dates[-(min(NEED_DAYS, 270) + 40):]   # 每日畫面只需要最近一年多
+    dates = dates[-(keep or (min(NEED_DAYS, 270) + 40)):]   # 每日畫面只需要最近一年多
     for s in dates:
         for m in ("twse", "tpex"):
             day = store.load_day(m, s)
@@ -163,6 +165,8 @@ def load_bars():
             if m == "twse" and day.get("index", {}).get("TAIEX"):
                 taiex.append((s, day["index"]["TAIEX"]))
             for code, name, o, h, lo, c, vol, val, ex in day["rows"]:
+                if extra is not None and code == "0050" and c:
+                    extra[s] = c
                 if not is_common(code, name):
                     continue
                 names[code] = name
@@ -287,7 +291,8 @@ def main(argv):
     if not offline:
         probes = update_history(now, log)
         log.append(f"試抓 {probes} 個日期")
-    bars, names, market_of, taiex_series, dates = load_bars()
+    b0050 = {}
+    bars, names, market_of, taiex_series, dates = load_bars(extra=b0050)
     if not bars:
         print("沒有任何行情資料。")
         return 1
@@ -298,12 +303,23 @@ def main(argv):
     stocks, rows_by_code, coverage = compute_all(bars, names, market_of, data_date)
     write_site(stocks, rows_by_code, bars, coverage, taiex_light(taiex_series), inst, tdcc, watch, data_date, now, log)
 
+    books = {}
+    for key, slots in (("paper", 10), ("paper20", 20)):   # 主帳 10 檔；對照帳 20 檔（壓力測試顯示檔數多、回撤小）
+        pst = store.load_json(f"data/{key}.json", None) or paper.new_state(data_date, b0050.get(data_date), slots)
+        pst = paper.run(pst, bars, [d for d in dates if d <= data_date], b0050)
+        store.save_json(f"data/{key}.json", pst, compact=True)
+        books[key] = paper.summary(pst, names, bars)
+    psum = books["paper"]
+    psum["alt20"] = {k: books["paper20"][k] for k in ("ret", "ret_0050", "start", "data_date", "closed", "win")}
+    store.save_json("site/data/paper.json", {"main": psum, "alt20": books["paper20"]}, compact=True)
+    log.append(f"紙上交易：持有 {len(psum['positions'])} 檔，明天買 {len(psum['next_buy'])}、賣 {len(psum['next_sell'])}")
+
     state = store.load_json("data/state.json", {"last_notified_date": None, "signals": []})
     signals = collect_signals(stocks, watch, data_date)
     if state.get("last_notified_date") == data_date:
         print(f"{data_date} 已處理過，不重複通知。")
     else:
-        channel, ok = ("skipped", True) if no_notify else notify.send(data_date, signals)
+        channel, ok = ("skipped", True) if no_notify else notify.send(data_date, signals, paper=psum)
         print(f"資料日期 {data_date}；新訊號 {len(signals)} 個；通知管道 {channel}；成功 {ok}")
         if ok:
             state["last_notified_date"] = data_date

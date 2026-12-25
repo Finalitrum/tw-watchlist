@@ -83,4 +83,13 @@ body.mobile .detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .card .acts{display:flex;gap:8px;margin-top:10px;align-items:center}
 .card .acts .btn{padding:8px 14px}
 .card .acts .del{margin-left:auto}
+
+.paper-head{margin:8px 0 4px}
+.paper-head .kpis{display:flex;flex-wrap:wrap;gap:16px;margin-top:6px}
+.curve{width:100%;max-width:720px;height:auto;display:block;margin:8px 0 2px}
+.curve path{fill:none;stroke-width:2}
+.curve .c-main{stroke:#d33}
+.curve .c-bench{stroke:#999;stroke-dasharray:4 3}
+#main h3{margin:16px 0 6px;font-size:15px}
+.note{margin-top:14px}
 [hidden]{display:none !important}
