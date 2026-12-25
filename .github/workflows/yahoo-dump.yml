@@ -1,0 +1,33 @@
+name: 研究資料（Yahoo 五年日線存檔）
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: yahoo-backtest
+  cancel-in-progress: false
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas yfinance
+      - run: python -I research/yahoo_dump.py --out /tmp/prices.csv.gz
+      - name: 推到 research-data 分支（不動 main）
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin research-data && git checkout -B research-data origin/research-data || git checkout --orphan research-data
+          git rm -rq --cached . || true
+          mkdir -p research-data && cp /tmp/prices.csv.gz research-data/prices.csv.gz
+          git add research-data/prices.csv.gz
+          git commit -m "研究資料：Yahoo 五年日線 $(date -u +%Y-%m-%d)"
+          git push origin research-data
