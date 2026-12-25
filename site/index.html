@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>臺股觀察清單</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">臺股觀察清單</div>
+  <nav class="tabs" role="tablist">
+    <button class="tab" data-tab="watch" role="tab">觀察清單</button>
+    <button class="tab" data-tab="scan" role="tab">全市場進場區</button>
+  </nav>
+  <input id="search" class="search" type="search" placeholder="搜尋代號或名稱" aria-label="搜尋代號或名稱">
+  <button id="helpBtn" class="icon-btn" title="說明" aria-label="說明">?</button>
+  <button id="layoutBtn" class="icon-btn wide" title="切換桌機／手機版面" aria-label="切換版面">手機版</button>
+</header>
+<div id="datebar" class="datebar"></div>
+<main id="main"></main>
+<nav class="bottom-nav">
+  <button class="tab" data-tab="watch">觀察清單</button>
+  <button class="tab" data-tab="scan">全市場進場區</button>
+  <button class="tab" data-act="help">說明</button>
+</nav>
+<aside id="drawer" class="drawer" hidden></aside>
+<div id="modal" class="modal" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
