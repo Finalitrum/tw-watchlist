@@ -189,21 +189,29 @@ def parse_tdcc(payload):
 
 # ---------- 抓取包裝 ----------
 
+def _safe(parse, *args):
+    """回應不是 JSON（例如被限流時的網頁）就當成抓取失敗，不讓整個排程當掉。"""
+    try:
+        return parse(*args)
+    except (ValueError, KeyError, IndexError, TypeError) as e:
+        raise FetchError(f"回應格式不對：{type(e).__name__}")
+
+
 def fetch_twse(ymd):
-    return parse_twse_quotes(http_get(TWSE_QUOTES.format(ymd=ymd)), ymd)
+    return _safe(parse_twse_quotes, http_get(TWSE_QUOTES.format(ymd=ymd)), ymd)
 
 
 def fetch_tpex(ymd):
-    return parse_tpex_quotes(http_get(TPEX_QUOTES.format(y=ymd[:4], m=ymd[4:6], d=ymd[6:])), ymd)
+    return _safe(parse_tpex_quotes, http_get(TPEX_QUOTES.format(y=ymd[:4], m=ymd[4:6], d=ymd[6:])), ymd)
 
 
 def fetch_twse_inst(ymd):
-    return parse_twse_inst(http_get(TWSE_INST.format(ymd=ymd)))
+    return _safe(parse_twse_inst, http_get(TWSE_INST.format(ymd=ymd)))
 
 
 def fetch_tpex_inst(ymd):
-    return parse_tpex_inst(http_get(TPEX_INST.format(y=ymd[:4], m=ymd[4:6], d=ymd[6:])), ymd)
+    return _safe(parse_tpex_inst, http_get(TPEX_INST.format(y=ymd[:4], m=ymd[4:6], d=ymd[6:])), ymd)
 
 
 def fetch_tdcc():
-    return parse_tdcc(http_get(TDCC_DIST))
+    return _safe(parse_tdcc, http_get(TDCC_DIST))

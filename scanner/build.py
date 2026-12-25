@@ -9,6 +9,7 @@ import datetime as dt
 import os
 import re
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -17,8 +18,9 @@ import notify  # noqa: E402
 import sources  # noqa: E402
 import store  # noqa: E402
 
-NEED_DAYS = 270          # 至少要幾個交易日（200MA ＋ 狀態機暖身）
-MAX_PROBES = 460         # 每次執行最多試抓幾個日期（每個日期上市＋上櫃各一次）
+NEED_DAYS = int(os.environ.get("NEED_DAYS", 270))      # 至少要幾個交易日（200MA ＋ 狀態機暖身）
+MAX_PROBES = int(os.environ.get("MAX_PROBES", 460))    # 每次執行最多試抓幾個日期（每個日期上市＋上櫃各一次）
+TIME_BUDGET = int(os.environ.get("TIME_BUDGET_SEC", 2400))   # 補歷史最多花幾秒；超過就先用現有資料，下次再補
 INST_DAYS = 20           # 三大法人保留天數
 HIST_BARS = 260          # K 線抽屜輸出幾根
 TZ = dt.timezone(dt.timedelta(hours=8))
@@ -57,6 +59,7 @@ def update_history(now, log):
     start = today if now.hour >= 15 else today - dt.timedelta(days=1)
     probes = 0
     trading = 0
+    t0 = time.time()
     for d in weekdays_back(start, 10_000):
         s = ymd(d)
         if s in holidays:
@@ -66,6 +69,9 @@ def update_history(now, log):
             if trading >= NEED_DAYS:
                 break
             continue
+        if time.time() - t0 > TIME_BUDGET:
+            log.append(f"補歷史已用滿 {TIME_BUDGET} 秒，先用現有資料，下次執行會繼續補。")
+            break
         if probes >= MAX_PROBES:
             log.append(f"本次試抓已達上限 {MAX_PROBES} 個日期，下次執行會繼續補。")
             break
@@ -148,7 +154,7 @@ def load_bars():
     """回傳 (bars_by_code, names, market_of, taiex_series, all_dates)。"""
     bars, names, market_of, taiex = {}, {}, {}, []
     dates = sorted(set(store.stored_dates("twse")) | set(store.stored_dates("tpex")))
-    dates = dates[-(NEED_DAYS + 40):]
+    dates = dates[-(min(NEED_DAYS, 270) + 40):]   # 每日畫面只需要最近一年多
     for s in dates:
         for m in ("twse", "tpex"):
             day = store.load_day(m, s)
@@ -267,6 +273,13 @@ def collect_signals(stocks, watch, data_date):
 
 
 def main(argv):
+    if "--backfill" in argv:   # 只補歷史（回測用），不重算、不通知
+        log = []
+        probes = update_history(today_tw(), log)
+        print(f"補歷史：試抓 {probes} 個日期")
+        for line in log:
+            print("・" + line)
+        return 0
     offline = "--offline" in argv
     no_notify = "--no-notify" in argv
     now = today_tw()

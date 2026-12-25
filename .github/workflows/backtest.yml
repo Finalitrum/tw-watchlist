@@ -1,0 +1,52 @@
+name: 回測（補長歷史＋回測＋獨立對帳）
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "要補到幾個交易日（約 245 天＝1 年；含 200 日暖身）"
+        default: "1050"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-scan
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas
+      - name: 補歷史（分段，每段約 30 分鐘就存回，只新增不改）
+        env:
+          NEED_DAYS: ${{ github.event.inputs.days }}
+          MAX_PROBES: "1600"
+          TIME_BUDGET_SEC: "1800"
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5 6 7 8 9; do
+            python -I scanner/build.py --backfill | tee /tmp/bf.log
+            git add data
+            git diff --cached --quiet || git commit -m "data: 補長歷史（第 $i 段）"
+            git pull --rebase origin main && git push
+            grep -q "用滿" /tmp/bf.log || break
+          done
+      - name: 回測
+        run: python -I research/backtest.py --out research/results
+      - name: 獨立對帳
+        continue-on-error: true
+        run: python -I research/crosscheck.py | tee research/results/crosscheck.json
+      - name: 存回結果
+        run: |
+          git add research/results
+          git diff --cached --quiet || git commit -m "research: 回測結果 $(date -u +%Y-%m-%d)"
+          git pull --rebase origin main
+          git push
